@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>5G/LTE OFDM Physical Layer Interactive Simulator</title>
+  <meta name="description" content="Interactive visual simulator demonstrating the 5G and LTE Physical Layer chain using Orthogonal Frequency Division Multiplexing (OFDM). Custom constellation plots, resource grids, and channel equalizers.">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+  <!-- App Header -->
+  <header>
+    <div class="brand">
+      <div class="brand-logo">5G</div>
+      <div>
+        <h1>OFDM Physical Layer Simulator</h1>
+        <p>Simplified LTE / 5G NR Link Visualization</p>
+      </div>
+    </div>
+    <div class="header-actions">
+      <button id="btn-diagnostics" class="btn">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+        Run DSP Diagnostics
+      </button>
+      <button id="btn-simulation-toggle" class="btn btn-primary">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+        Start Link Loop
+      </button>
+    </div>
+  </header>
+
+  <!-- Interactive Dashboard Grid -->
+  <main class="dashboard-container">
+
+    <!-- Left Controls & Stats Sidebar -->
+    <aside class="glass-panel" style="display: flex; flex-direction: column; gap: 1.5rem;">
+      
+      <!-- Link Settings -->
+      <div>
+        <div class="panel-title">
+          Link Parameters
+          <span class="badge">TX</span>
+        </div>
+        
+        <div class="control-group">
+          <div class="control-label">
+            Modulation Scheme
+            <span id="label-modulation" class="control-value">QPSK</span>
+          </div>
+          <select id="select-modulation">
+            <option value="BPSK">BPSK (1 bps/Hz)</option>
+            <option value="QPSK" selected>QPSK (2 bps/Hz)</option>
+            <option value="16-QAM">16-QAM (4 bps/Hz)</option>
+            <option value="64-QAM">64-QAM (6 bps/Hz)</option>
+            <option value="256-QAM">256-QAM (8 bps/Hz)</option>
+          </select>
+        </div>
+
+        <div class="control-group">
+          <div class="control-label">
+            Subcarrier Spacing (SCS)
+            <span id="label-scs" class="control-value">15 kHz</span>
+          </div>
+          <select id="select-scs">
+            <option value="15" selected>15 kHz (LTE / 5G FR1)</option>
+            <option value="30">30 kHz (5G NR Mid-Band)</option>
+            <option value="60">60 kHz (5G NR mmWave/Mid)</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Channel Settings -->
+      <div>
+        <div class="panel-title">
+          RF Channel Profile
+          <span class="badge">AIR</span>
+        </div>
+
+        <div class="control-group">
+          <div class="control-label">
+            Signal-to-Noise Ratio (SNR)
+            <span id="label-snr" class="control-value">15 dB</span>
+          </div>
+          <input type="range" id="slider-snr" min="0" max="30" value="15" step="1">
+        </div>
+
+        <div class="control-group">
+          <div class="control-label">
+            Channel Impulse Model
+            <span id="label-channel" class="control-value">AWGN</span>
+          </div>
+          <select id="select-channel">
+            <option value="AWGN" selected>AWGN Only (No Fading)</option>
+            <option value="FlatFading">Flat Fading (1-Tap)</option>
+            <option value="Multipath">Frequency-Selective (3-Tap Multipath)</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Receiver Settings -->
+      <div>
+        <div class="panel-title">
+          Receiver Processing
+          <span class="badge">RX</span>
+        </div>
+
+        <div class="control-group switch-container">
+          <span class="control-label" style="margin: 0;">DMRS Equalization (ZF)</span>
+          <label class="switch">
+            <input type="checkbox" id="check-equalizer" checked>
+            <span class="slider"></span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Real-Time Metrics -->
+      <div>
+        <div class="panel-title">Real-Time Metrics</div>
+        <div class="stats-grid">
+          <div class="stat-card">
+            <div class="stat-label">Block BER</div>
+            <div id="stat-ber" class="stat-value">0.00%</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Error Bits</div>
+            <div id="stat-errors" class="stat-value">0 / 0</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Effective Throughput</div>
+            <div id="stat-throughput" class="stat-value accent">0.0 Mbps</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Symbol SCS Rate</div>
+            <div id="stat-duration" class="stat-value">1.0 kHz</div>
+          </div>
+        </div>
+      </div>
+      
+    </aside>
+
+    <!-- Main Visualizations Grid -->
+    <section class="main-panels">
+      
+      <!-- Pedagogical Block Diagram Flow -->
+      <div class="glass-panel" style="padding: 1.25rem 1.5rem;">
+        <h3 style="font-size: 0.95rem; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-secondary); margin-bottom: 0.5rem;">OFDM Pipeline Flow (Click blocks to explore)</h3>
+        <div class="block-diagram">
+          <div class="block-node active" data-step="0">Modulation Mapping</div>
+          <span class="block-arrow">→</span>
+          <div class="block-node" data-step="1">Resource Grid Mapping</div>
+          <span class="block-arrow">→</span>
+          <div class="block-node" data-step="2">IFFT (OFDM Mod)</div>
+          <span class="block-arrow">→</span>
+          <div class="block-node" data-step="3">CP Addition</div>
+          <span class="block-arrow">→</span>
+          <div class="block-node" data-step="4">RF Channel</div>
+          <span class="block-arrow">→</span>
+          <div class="block-node" data-step="5">FFT & CP Strip</div>
+          <span class="block-arrow">→</span>
+          <div class="block-node" data-step="6">Channel Estimation & EQ</div>
+        </div>
+      </div>
+
+      <!-- Core Charts Grid -->
+      <div class="visualization-grid">
+        
+        <!-- 2D Resource Grid Chart -->
+        <div class="glass-panel" style="display: flex; flex-direction: column;">
+          <div class="panel-title">
+            5G Slot Resource Grid
+            <span class="badge" style="background: rgba(6, 182, 212, 0.2); border-color: rgba(6, 182, 212, 0.4); color: #8ce9f9;">64 Subcarriers x 14 Symbols</span>
+          </div>
+          <div class="legend">
+            <div class="legend-item"><div class="legend-color data"></div> PDSCH (Data)</div>
+            <div class="legend-item"><div class="legend-color pilot"></div> DMRS (Pilots)</div>
+            <div class="legend-item"><div class="legend-color control"></div> PDCCH (Control)</div>
+            <div class="legend-item"><div class="legend-color guard"></div> Guard / DC Null</div>
+          </div>
+          <div class="plot-container" style="flex-grow: 1; min-height: 250px;">
+            <canvas id="canvas-resource-grid" width="400" height="280"></canvas>
+          </div>
+          <div id="inspect-box" class="inspect-box">
+            <div class="inspect-title">Element Inspector</div>
+            <div id="inspect-content" style="color: var(--text-secondary);">Hover or click on a Resource Element to view frequency-domain mapping details.</div>
+          </div>
+        </div>
+
+        <!-- Constellation Plot -->
+        <div class="glass-panel" style="display: flex; flex-direction: column;">
+          <div class="panel-title">
+            I/Q Constellation Diagram
+            <span class="badge" style="background: rgba(16, 185, 129, 0.2); border-color: rgba(16, 185, 129, 0.4); color: #a7f3d0;">Phase & Amplitude Plot</span>
+          </div>
+          <div class="plot-container" style="flex-grow: 1; min-height: 250px;">
+            <canvas id="canvas-constellation" width="380" height="380"></canvas>
+          </div>
+          <div style="display: flex; justify-content: space-around; margin-top: 1rem; font-size: 0.8rem;">
+            <span style="color: var(--text-muted);"><b style="color: #fff;">•</b> Reference Symbol</span>
+            <span style="color: var(--accent-cyan);"><b style="color: var(--accent-cyan);">•</b> Rx Equalized</span>
+            <span style="color: rgba(255,255,255,0.4);"><b style="color: rgba(255,255,255,0.4);">•</b> Rx Distorted (No EQ)</span>
+          </div>
+        </div>
+
+        <!-- Time Domain Waveform -->
+        <div class="glass-panel" style="display: flex; flex-direction: column;">
+          <div class="panel-title">
+            Time-Domain Waveform (x(t))
+            <span class="badge" style="background: rgba(59, 130, 246, 0.2); border-color: rgba(59, 130, 246, 0.4); color: #93c5fd;">Single OFDM Symbol</span>
+          </div>
+          <div class="plot-container" style="flex-grow: 1; min-height: 220px;">
+            <canvas id="canvas-time-domain" width="450" height="220"></canvas>
+          </div>
+          <div style="margin-top: 0.5rem; font-size: 0.8rem; text-align: center; color: var(--text-secondary);">
+            The purple section highlights the prepended <span style="color: var(--accent-purple); font-weight: bold;">Cyclic Prefix (CP)</span> that acts as a guard interval.
+          </div>
+        </div>
+
+        <!-- Frequency Spectrum Plot -->
+        <div class="glass-panel" style="display: flex; flex-direction: column;">
+          <div class="panel-title">
+            Frequency Domain Power Spectrum
+            <span class="badge" style="background: rgba(245, 158, 11, 0.2); border-color: rgba(245, 158, 11, 0.4); color: #fde68a;">Orthogonal Subcarrier Sinc Waves</span>
+          </div>
+          <div class="plot-container" style="flex-grow: 1; min-height: 220px;">
+            <canvas id="canvas-frequency-domain" width="450" height="220"></canvas>
+          </div>
+          <div style="margin-top: 0.5rem; font-size: 0.8rem; text-align: center; color: var(--text-secondary);">
+            Showing individual overlapping subcarriers. Orthogonality holds at integer frequency crossings.
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Tutorial Panel & Mathematical walkthrough -->
+      <div class="glass-panel tutorial-card">
+        <div class="tutorial-step-header">
+          <div class="panel-title" style="margin-bottom: 0; border: none; padding: 0;" id="tutorial-title">1. Modulation Mapping</div>
+          <div class="tutorial-step-num" id="tutorial-num">STEP 1 of 7</div>
+        </div>
+        <div class="tutorial-text" id="tutorial-text">
+          Bits are converted into complex IQ points depending on the modulation order. BPSK represents 1 bit/symbol, QPSK represents 2 bits/symbol, and QAM constellations map symbols onto a 2D amplitude/phase grid.
+        </div>
+        <div class="tutorial-math" id="tutorial-math">
+          S(t) = d_n
+        </div>
+        <div class="tutorial-nav">
+          <button id="btn-tutorial-prev" class="btn" style="padding: 0.4rem 0.8rem; font-size: 0.8rem;">← Previous Step</button>
+          <button id="btn-tutorial-next" class="btn btn-primary" style="padding: 0.4rem 0.8rem; font-size: 0.8rem;">Next Step →</button>
+        </div>
+      </div>
+
+    </section>
+  </main>
+
+  <!-- Diagnostic Unit Test Modal -->
+  <div id="diagnostics-modal" class="modal-overlay">
+    <div class="modal-content">
+      <div class="modal-header">
+        <div class="modal-title">DSP Diagnostic Verification Suite</div>
+        <button id="btn-close-modal" class="modal-close">&times;</button>
+      </div>
+      <p style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 1.5rem;">
+        These diagnostic tests run mathematical validation checks against the core simulator DSP routines to assert algorithmic and numerical accuracy.
+      </p>
+      
+      <div id="diagnostic-results-container">
+        <!-- Dynamic diagnostic assertions will render here -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Loading scripts -->
+  <script src="simulator.js"></script>
+  <script src="charts.js"></script>
+  <script src="ui.js"></script>
+</body>
+</html>
